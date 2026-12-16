@@ -556,235 +556,306 @@
         </svg>
       `;
     }
-    function renderChartsView() {
-      const bwPoints = [...getBodyWeightEntries()]
-        .reverse()
-        .map(e => ({ date: e.date, shortDate: e.shortDate, value: e.weight }));
+    function renderBodyWeightCard() {
+      const lastBw = getLastBodyWeight();
+      const entries = getBodyWeightEntries();
+      const latestNum = entries.length > 0 ? entries[0].weight : null;
+      const prevNum = entries.length > 1 ? entries[1].weight : null;
+      const delta = (latestNum !== null && prevNum !== null) ? +(latestNum - prevNum).toFixed(1) : null;
+      const deltaBadge = delta !== null
+        ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${delta === 0 ? 'text-slate-300 bg-slate-800 border-slate-700' : 'text-emerald-300 bg-emerald-500/10 border-emerald-500/20'}">${delta > 0 ? '+' : ''}${delta} lbs vs prior</span>`
+        : '';
+      const lastBadge = lastBw
+        ? `<button type="button" onclick="applyLastBodyWeight('${escapeHtml(lastBw.weight)}')" class="text-xs text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-md px-2 py-0.5 mt-1 inline-flex items-center gap-1"><span>Last (${escapeHtml(lastBw.date)}): <strong>${escapeHtml(lastBw.weight)} lbs</strong> · Tap to fill</span></button>`
+        : `<div class="text-xs text-slate-500 mt-0.5">Logged with workout when you finish</div>`;
 
-      const bwLatest = bwPoints.length > 0 ? bwPoints[bwPoints.length - 1].value : null;
-      const bwFirst = bwPoints.length > 0 ? bwPoints[0].value : null;
-      const bwMin = bwPoints.length > 0 ? Math.min(...bwPoints.map(p => p.value)) : null;
-      const bwChange = (bwLatest !== null && bwFirst !== null && bwPoints.length > 1)
-        ? +(bwLatest - bwFirst).toFixed(1)
-        : null;
-
-      const allLifts = getAllStrengthLiftNames();
-      const activeLift = allLifts.includes(state.selectedChartLift)
-        ? state.selectedChartLift
-        : (allLifts[0] || 'Bench Press');
-
-      const liftPoints = getLiftChartPoints(activeLift, state.chartMetric);
-      const liftBest = liftPoints.length > 0 ? Math.max(...liftPoints.map(p => p.value)) : null;
-      const liftLatest = liftPoints.length > 0 ? liftPoints[liftPoints.length - 1].value : null;
-      const liftStart = liftPoints.length > 0 ? liftPoints[0].value : null;
-      const liftGain = (liftLatest !== null && liftStart !== null && liftPoints.length > 1)
-        ? +(liftLatest - liftStart).toFixed(1)
-        : null;
-
-      const liftOptionsHtml = allLifts.map(name =>
-        `<option value="${escapeHtml(name)}" ${name === activeLift ? 'selected' : ''}>${escapeHtml(name)}</option>`
-      ).join('');
+      const logRowsHtml = showBodyWeightLog ? `
+        <div class="mt-3 pt-3 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recent Body Weight Logs (${entries.length})</span>
+            ${deltaBadge}
+          </div>
+          ${entries.length > 0 ? `<div class="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">${entries.slice(0, 10).map((e, i) => {
+            const nextEntry = entries[i + 1];
+            const stepDiff = nextEntry ? +(e.weight - nextEntry.weight).toFixed(1) : null;
+            const diffText = stepDiff !== null && stepDiff !== 0 ? `<span class="text-[11px] ${stepDiff > 0 ? 'text-amber-300' : 'text-emerald-400'}">${stepDiff > 0 ? '+' : ''}${stepDiff}</span>` : '';
+            return `<div class="flex items-center justify-between text-xs bg-[#090d16] border border-slate-800/80 rounded-lg px-3 py-2"><div class="flex items-center gap-2"><span class="text-slate-300 font-medium">${escapeHtml(e.date)}</span><span class="text-[11px] text-slate-500">${escapeHtml(e.groupName)}</span></div><div class="flex items-center gap-2">${diffText}<span class="font-bold text-white">${escapeHtml(e.rawWeight)} lbs</span></div></div>`;
+          }).join('')}</div>` : `<div class="text-xs text-slate-500 py-2">No body weight entries saved yet.</div>`}
+        </div>` : '';
 
       return `
         <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 mb-4 shadow-lg">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <div>
-              <h2 class="text-base font-bold text-white">Lift Progression</h2>
-              <p class="text-xs text-slate-400">Select any lift to track weight over time</p>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-sm shrink-0 mt-0.5">⚖️</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-bold text-base text-white">Body Weight</h3>
+                  <button type="button" onclick="toggleBodyWeightLog()" class="text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700/70">${showBodyWeightLog ? 'Hide Log ▲' : `Log (${entries.length}) ▼`}</button>
+                </div>
+                ${lastBadge}
+              </div>
             </div>
-            <div class="flex bg-[#090d16] p-0.5 rounded-lg border border-slate-800 text-[11px] font-semibold">
-              <button onclick="setChartMetric('maxWeight')" class="px-2 py-1 rounded-md transition-colors ${state.chartMetric === 'maxWeight' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}">Top Set</button>
-              <button onclick="setChartMetric('est1rm')" class="px-2 py-1 rounded-md transition-colors ${state.chartMetric === 'est1rm' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}">Est 1RM</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <input id="body-weight-input" type="number" inputmode="decimal" step="0.1" placeholder="lbs" value="${escapeHtml(state.currentBodyWeight)}" oninput="updateBodyWeight(this.value)" class="w-24 bg-[#172033] text-white text-center font-bold text-sm rounded-xl py-2.5 px-2 border border-slate-700/80 focus:outline-none focus:border-emerald-400" />
+              <span class="text-xs font-semibold text-slate-400">lbs</span>
+            </div>
+          </div>${logRowsHtml}
+        </div>`;
+    }
+
+    function renderWorkoutView() {
+      const exercises = state.workouts[state.activeTab] || [];
+      const isCustomGroup = !['arms', 'legs', 'cardio'].includes(state.activeTab);
+
+      const cardsHtml = exercises.map(ex => {
+        const lastLog = getLastExerciseLog(ex.name);
+        let badgeHtml = `<div class="text-xs text-slate-500 mt-0.5">No previous log yet</div>`;
+        if (lastLog) {
+          if (ex.type === 'strength') {
+            const topSet = lastLog.sets.reduce((best, cur) => (parseFloat(cur.weight) || 0) > (parseFloat(best.weight) || 0) ? cur : best, lastLog.sets[0]);
+            badgeHtml = `<div class="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-0.5 mt-1"><span>Last (${escapeHtml(lastLog.date)}): <strong>${escapeHtml(topSet.weight ? `${topSet.weight} lbs × ${topSet.reps || 12}` : `${topSet.reps || 12} reps`)}</strong>${lastLog.prWeight > 0 ? ` · PR ${lastLog.prWeight} lbs` : ''}</span></div>`;
+          } else if (ex.type === 'hold') {
+            badgeHtml = `<div class="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-0.5 mt-1"><span>Last (${escapeHtml(lastLog.date)}): <strong>${escapeHtml(lastLog.sets[0]?.seconds || '60')} sec</strong></span></div>`;
+          } else {
+            badgeHtml = `<div class="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-0.5 mt-1"><span>Last (${escapeHtml(lastLog.date)}): <strong>${escapeHtml(lastLog.sets[0]?.duration || '')} min${lastLog.sets[0]?.distance ? ` · ${lastLog.sets[0].distance} mi` : ''}</strong></span></div>`;
+          }
+        }
+
+        let setsHeader = '', setsRows = '';
+        if (ex.type === 'strength') {
+          setsHeader = `<div class="grid grid-cols-12 gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1 mb-1.5"><div class="col-span-2">Set</div><div class="col-span-3">Prev</div><div class="col-span-3 text-center">Lbs</div><div class="col-span-2 text-center">Reps</div><div class="col-span-2 text-right">Done</div></div>`;
+          setsRows = ex.sets.map((s, idx) => {
+            const prevSet = lastLog && lastLog.sets[idx] ? lastLog.sets[idx] : null;
+            const prevText = prevSet && prevSet.weight ? `${prevSet.weight}×${prevSet.reps || 12}` : (prevSet && prevSet.reps ? `—×${prevSet.reps}` : '—');
+            const prevBtn = prevSet && (prevSet.weight || prevSet.reps)
+              ? `<button onclick="copyPrevSet('${ex.id}','${s.id}','${escapeHtml(prevSet.weight || '')}','${escapeHtml(prevSet.reps || '12')}')" class="text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg px-1.5 py-1.5 truncate w-full text-center">${escapeHtml(prevText)}</button>`
+              : `<span class="text-xs text-slate-500 block text-center">—</span>`;
+            const delBtn = ex.sets.length > 1
+              ? `<button onclick="removeSet('${ex.id}','${s.id}')" title="Delete set" class="w-5 h-5 rounded-md bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 text-[11px] font-bold flex items-center justify-center">✕</button>`
+              : '';
+            return `
+              <div class="grid grid-cols-12 gap-1.5 items-center rounded-xl p-1.5 mb-1.5 transition-colors ${s.done ? 'bg-emerald-500/15 border border-emerald-500/30' : 'bg-[#0f1624] border border-slate-800/80'}">
+                <div class="col-span-2 flex items-center gap-1 pl-1">
+                  <span class="text-sm font-bold text-slate-300">${idx + 1}</span>
+                  ${delBtn}
+                </div>
+                <div class="col-span-3">${prevBtn}</div>
+                <div class="col-span-3"><input type="number" inputmode="decimal" placeholder="lbs" value="${escapeHtml(s.weight)}" oninput="updateSetField('${ex.id}','${s.id}','weight',this.value)" class="w-full bg-[#172033] text-white text-center font-semibold text-sm rounded-lg py-2 px-1 border border-slate-700/70 focus:outline-none focus:border-emerald-400" /></div>
+                <div class="col-span-2"><input type="number" inputmode="numeric" placeholder="12" value="${escapeHtml(s.reps)}" oninput="updateSetField('${ex.id}','${s.id}','reps',this.value)" class="w-full bg-[#172033] text-white text-center font-semibold text-sm rounded-lg py-2 px-1 border border-slate-700/70 focus:outline-none focus:border-emerald-400" /></div>
+                <div class="col-span-2 flex justify-end"><button onclick="toggleSetDone('${ex.id}','${s.id}')" class="w-9 h-9 rounded-lg flex items-center justify-center transition-all ${s.done ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20' : 'bg-[#172033] text-slate-400 border border-slate-700/70'}">✓</button></div>
+              </div>`;
+          }).join('');
+        } else if (ex.type === 'hold') {
+          setsHeader = `<div class="grid grid-cols-12 gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1 mb-1.5"><div class="col-span-3">Set</div><div class="col-span-6 text-center">Hold (Seconds)</div><div class="col-span-3 text-right">Done</div></div>`;
+          setsRows = ex.sets.map((s, idx) => {
+            const delBtn = ex.sets.length > 1
+              ? `<button onclick="removeSet('${ex.id}','${s.id}')" title="Delete set" class="w-5 h-5 rounded-md bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 text-[11px] font-bold flex items-center justify-center">✕</button>`
+              : '';
+            return `
+              <div class="grid grid-cols-12 gap-2 items-center rounded-xl p-1.5 mb-1.5 transition-colors ${s.done ? 'bg-emerald-500/15 border border-emerald-500/30' : 'bg-[#0f1624] border border-slate-800/80'}">
+                <div class="col-span-3 flex items-center gap-1.5 pl-1"><span class="text-sm font-bold text-slate-300">${idx + 1}</span>${delBtn}</div>
+                <div class="col-span-6"><input type="number" inputmode="numeric" placeholder="60" value="${escapeHtml(s.seconds)}" oninput="updateSetField('${ex.id}','${s.id}','seconds',this.value)" class="w-full bg-[#172033] text-white text-center font-semibold text-sm rounded-lg py-2 px-2 border border-slate-700/70 focus:outline-none focus:border-emerald-400" /></div>
+                <div class="col-span-3 flex justify-end"><button onclick="toggleSetDone('${ex.id}','${s.id}')" class="w-9 h-9 rounded-lg flex items-center justify-center transition-all ${s.done ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-[#172033] text-slate-400 border border-slate-700/70'}">✓</button></div>
+              </div>`;
+          }).join('');
+        } else {
+          setsHeader = `<div class="grid grid-cols-12 gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1 mb-1.5"><div class="col-span-2">Int</div><div class="col-span-4 text-center">Minutes</div><div class="col-span-4 text-center">Distance (mi)</div><div class="col-span-2 text-right">Done</div></div>`;
+          setsRows = ex.sets.map((s, idx) => {
+            const delBtn = ex.sets.length > 1
+              ? `<button onclick="removeSet('${ex.id}','${s.id}')" title="Delete interval" class="w-5 h-5 rounded-md bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 text-[11px] font-bold flex items-center justify-center">✕</button>`
+              : '';
+            return `
+              <div class="grid grid-cols-12 gap-2 items-center rounded-xl p-1.5 mb-1.5 transition-colors ${s.done ? 'bg-emerald-500/15 border border-emerald-500/30' : 'bg-[#0f1624] border border-slate-800/80'}">
+                <div class="col-span-2 flex items-center gap-1 pl-1"><span class="text-sm font-bold text-slate-300">${idx + 1}</span>${delBtn}</div>
+                <div class="col-span-4"><input type="number" inputmode="decimal" placeholder="10" value="${escapeHtml(s.duration)}" oninput="updateSetField('${ex.id}','${s.id}','duration',this.value)" class="w-full bg-[#172033] text-white text-center font-semibold text-sm rounded-lg py-2 px-1 border border-slate-700/70 focus:outline-none focus:border-emerald-400" /></div>
+                <div class="col-span-4"><input type="number" inputmode="decimal" placeholder="opt" value="${escapeHtml(s.distance)}" oninput="updateSetField('${ex.id}','${s.id}','distance',this.value)" class="w-full bg-[#172033] text-white text-center font-semibold text-sm rounded-lg py-2 px-1 border border-slate-700/70 focus:outline-none focus:border-emerald-400" /></div>
+                <div class="col-span-2 flex justify-end"><button onclick="toggleSetDone('${ex.id}','${s.id}')" class="w-9 h-9 rounded-lg flex items-center justify-center transition-all ${s.done ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-[#172033] text-slate-400 border border-slate-700/70'}">✓</button></div>
+              </div>`;
+          }).join('');
+        }
+
+        const setControlsHtml = `
+          <div class="flex gap-2 mt-2">
+            <button onclick="addSet('${ex.id}')" class="flex-1 py-2 rounded-xl bg-[#172033] hover:bg-slate-800 text-emerald-400 text-xs font-semibold border border-slate-700/60 transition-colors">${ex.type === 'cardio' ? '+ Add Interval' : '+ Add Set'}</button>
+            ${ex.sets.length > 1 ? `<button onclick="removeLastSet('${ex.id}')" class="px-3.5 py-2 rounded-xl bg-[#172033] hover:bg-rose-500/15 text-slate-300 hover:text-rose-400 text-xs font-semibold border border-slate-700/60 transition-colors">${ex.type === 'cardio' ? '− Remove Interval' : '− Remove Set'}</button>` : ''}
+          </div>`;
+
+        return `
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 mb-4 shadow-lg">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-sm shrink-0 mt-0.5">${ex.type === 'cardio' ? '⚡' : (ex.type === 'hold' ? '⏱' : '🏋️')}</div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-bold text-base text-white">${escapeHtml(ex.name)}</h3>
+                    <span class="text-[11px] font-medium bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md">${ex.sets.length} ${ex.type === 'cardio' ? (ex.sets.length === 1 ? 'interval' : 'intervals') : (ex.sets.length === 1 ? 'set' : 'sets')}</span>
+                  </div>
+                  ${badgeHtml}
+                </div>
+              </div>
+              <button onclick="removeExercise('${ex.id}')" title="Delete Exercise" class="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center text-sm shrink-0">🗑</button>
+            </div>
+            ${setsHeader}
+            ${setsRows}
+            ${setControlsHtml}
+          </div>`;
+      }).join('');
+
+      const suggestionChips = (SUGGESTIONS[state.activeTab] || SUGGESTIONS.arms)
+        .map(s => `<button type="button" onclick="fillSuggestion('${escapeHtml(s)}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-700">${escapeHtml(s)}</button>`)
+        .join('');
+
+      return `
+        ${renderBodyWeightCard()}
+        ${cardsHtml || `<div class="text-center py-12 bg-[#111827] border border-slate-800 rounded-2xl mb-4 text-slate-400 text-sm">No exercises in this group yet. Tap below to add your first lift!</div>`}
+        <div class="flex gap-2 mb-4">
+          <button onclick="toggleAddExerciseModal(true)" class="flex-1 py-3.5 rounded-2xl bg-[#111827] hover:bg-slate-800 border border-dashed border-emerald-500/50 text-emerald-400 font-semibold text-sm transition-colors">+ Add Lift / Exercise</button>
+          ${isCustomGroup ? `<button onclick="deleteCurrentGroup()" class="px-4 py-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold">Delete Group</button>` : ''}
+        </div>
+        <button onclick="finishWorkout()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-lime-400 text-slate-950 font-extrabold text-base shadow-lg shadow-emerald-500/20 active:scale-[0.99] transition-transform">🏁 Finish Workout</button>
+        ${showAddExercise ? `
+          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
+            <div class="bg-[#111827] border border-slate-700 rounded-2xl w-full max-w-md p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white">Add Exercise</h3>
+                <button onclick="toggleAddExerciseModal(false)" class="text-slate-400 hover:text-white text-xl leading-none">×</button>
+              </div>
+              <form onsubmit="addExercise(event)">
+                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1.5">Exercise Name</label>
+                <input id="new-ex-name" type="text" required placeholder="e.g., Incline Dumbbell Press" class="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-3 text-white text-sm mb-3 focus:outline-none focus:border-emerald-400" />
+                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1.5">Tracking Type</label>
+                <select id="new-ex-type" class="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-3 text-white text-sm mb-4 focus:outline-none focus:border-emerald-400">
+                  <option value="strength">Strength (3 × 12 Weight & Reps)</option>
+                  <option value="hold">Timed Hold (3 × 60s Plank / Core)</option>
+                  <option value="cardio">Cardio (Minutes & Distance)</option>
+                </select>
+                <div class="mb-4">
+                  <div class="text-xs font-semibold text-slate-400 uppercase mb-2">Quick Suggestions</div>
+                  <div class="flex flex-wrap gap-1.5">${suggestionChips}</div>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="toggleAddExerciseModal(false)" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-semibold text-sm">Cancel</button>
+                  <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">Add to Workout</button>
+                </div>
+              </form>
+            </div>
+          </div>` : ''}`;
+    }
+
+    function renderCalendarView() {
+      const sessionsByDate = {};
+      const workoutDatesSet = new Set();
+      for (const s of state.history) {
+        const key = getSessionDateKey(s);
+        if (!key) continue;
+        if (!sessionsByDate[key]) sessionsByDate[key] = [];
+        sessionsByDate[key].push(s);
+        workoutDatesSet.add(key);
+      }
+
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayKey = toLocalDateKey(new Date());
+
+      const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-`;
+      let monthWorkoutDays = 0;
+      workoutDatesSet.forEach(k => { if (k.startsWith(monthPrefix)) monthWorkoutDays++; });
+
+      let cellsHtml = '';
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        cellsHtml += `<div class="h-11"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const daySessions = sessionsByDate[key] || [];
+        const hasWorkout = daySessions.length > 0;
+        const isSelected = selectedCalDateKey === key;
+        const isToday = todayKey === key;
+
+        let cellClasses = 'bg-[#0f1624] text-slate-300 border-slate-800/80 hover:border-slate-700';
+        if (hasWorkout) {
+          cellClasses = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 font-extrabold shadow-sm shadow-emerald-500/10';
+        }
+        if (isSelected) {
+          cellClasses += ' ring-2 ring-white/90';
+        } else if (isToday) {
+          cellClasses += ' ring-1 ring-emerald-400/70';
+        }
+
+        const dots = hasWorkout
+          ? `<div class="flex items-center justify-center gap-0.5 mt-0.5">${daySessions.slice(0, 3).map(() => `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>`).join('')}</div>`
+          : `<div class="h-2"></div>`;
+
+        cellsHtml += `
+          <button onclick="selectCalDay('${key}')" class="h-11 rounded-xl border flex flex-col items-center justify-center transition-all ${cellClasses}">
+            <span class="text-xs leading-none">${d}</span>
+            ${dots}
+          </button>`;
+      }
+
+      const selectedSessions = sessionsByDate[selectedCalDateKey] || [];
+      const [selY, selM, selD] = selectedCalDateKey.split('-').map(Number);
+      const selectedFormatted = new Date(selY, selM - 1, selD).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+
+      const selectedDetailsHtml = selectedSessions.length > 0
+        ? selectedSessions.map(item => {
+            const bwBadge = item.bodyWeight ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700/70">⚖️ ${escapeHtml(item.bodyWeight)} lbs</span>` : '';
+            const exList = (item.exercises || []).map(ex => {
+              if (ex.type === 'strength') {
+                const topSet = ex.sets.reduce((b, c) => (parseFloat(c.weight) || 0) > (parseFloat(b.weight) || 0) ? c : b, ex.sets[0]);
+                return `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0"><span class="text-slate-200 font-medium">${escapeHtml(ex.name)}</span><span class="text-emerald-400 font-semibold">${topSet.weight ? `${escapeHtml(topSet.weight)} lbs × ${escapeHtml(topSet.reps || 12)}` : `${ex.sets.length} sets`}</span></div>`;
+              } else if (ex.type === 'hold') {
+                return `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0"><span class="text-slate-200 font-medium">${escapeHtml(ex.name)}</span><span class="text-emerald-400 font-semibold">${escapeHtml(ex.sets[0]?.seconds || 60)} sec</span></div>`;
+              }
+              return `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0"><span class="text-slate-200 font-medium">${escapeHtml(ex.name)}</span><span class="text-emerald-400 font-semibold">${escapeHtml(ex.sets[0]?.duration || 10)} min</span></div>`;
+            }).join('');
+
+            return `
+              <div class="bg-[#0f1624] border border-slate-800 rounded-xl p-3.5 mb-2.5 last:mb-0">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400">${escapeHtml(item.groupName)}</span>
+                  ${bwBadge}
+                </div>
+                ${exList || `<div class="text-xs text-slate-400">Body weight check-in logged.</div>`}
+              </div>`;
+          }).join('')
+        : `<div class="text-xs text-slate-500 py-4 text-center">No workout logged on ${escapeHtml(selectedFormatted)}.</div>`;
+
+      return `
+        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 mb-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">${monthNames[calMonth]} ${calYear}</h2>
+              <p class="text-xs text-emerald-400 font-medium">${monthWorkoutDays} active ${monthWorkoutDays === 1 ? 'day' : 'days'} this month</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeCalMonth(-1)" class="w-8 h-8 rounded-lg bg-[#172033] hover:bg-slate-800 border border-slate-700/70 text-slate-200 font-bold text-sm">‹</button>
+              <button onclick="jumpCalToday()" class="px-2.5 h-8 rounded-lg bg-[#172033] hover:bg-slate-800 border border-slate-700/70 text-xs font-semibold text-slate-300">Today</button>
+              <button onclick="changeCalMonth(1)" class="w-8 h-8 rounded-lg bg-[#172033] hover:bg-slate-800 border border-slate-700/70 text-slate-200 font-bold text-sm">›</button>
             </div>
           </div>
 
-          <select onchange="selectChartLift(this.value)" class="w-full bg-[#172033] border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white font-bold text-sm mb-3 focus:outline-none focus:border-emerald-400">
-            ${liftOptionsHtml}
-          </select>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5">
+            ${cellsHtml}
+          </div>
 
-          ${liftPoints.length > 0 ? `
-            <div class="grid grid-cols-3 gap-2 mb-3">
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">Latest</div>
-                <div class="text-sm font-extrabold text-white">${liftLatest} lbs</div>
-              </div>
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">All-Time PR</div>
-                <div class="text-sm font-extrabold text-emerald-400">${liftBest} lbs</div>
-              </div>
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">Change</div>
-                <div class="text-sm font-extrabold ${liftGain !== null && liftGain >= 0 ? 'text-emerald-400' : 'text-slate-300'}">${liftGain !== null ? `${liftGain > 0 ? '+' : ''}${liftGain} lbs` : '—'}</div>
-              </div>
-            </div>` : ''}
-
-          <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-3">
-            ${buildLineChartSVG(liftPoints, 'lbs', '#10b981')}
+          <div class="flex items-center justify-between mt-3 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500/25 border border-emerald-500/50 inline-block"></span><span>Workout Completed</span></div>
+            <span>${workoutDatesSet.size} total days logged</span>
           </div>
         </div>
 
         <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 shadow-lg">
           <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-base font-bold text-white">Body Weight Trend</h2>
-              <p class="text-xs text-slate-400">${bwPoints.length} logged ${bwPoints.length === 1 ? 'weigh-in' : 'weigh-ins'}</p>
-            </div>
-            <span class="text-lg">⚖️</span>
+            <h3 class="text-sm font-bold text-white">${escapeHtml(selectedFormatted)}</h3>
+            <span class="text-xs font-semibold text-slate-400">${selectedSessions.length} ${selectedSessions.length === 1 ? 'session' : 'sessions'}</span>
           </div>
-
-          ${bwPoints.length > 0 ? `
-            <div class="grid grid-cols-3 gap-2 mb-3">
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">Current</div>
-                <div class="text-sm font-extrabold text-white">${bwLatest} lbs</div>
-              </div>
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">Lowest</div>
-                <div class="text-sm font-extrabold text-sky-400">${bwMin} lbs</div>
-              </div>
-              <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-2.5">
-                <div class="text-[10px] font-semibold uppercase text-slate-500">Net Change</div>
-                <div class="text-sm font-extrabold text-slate-200">${bwChange !== null ? `${bwChange > 0 ? '+' : ''}${bwChange} lbs` : '—'}</div>
-              </div>
-            </div>` : ''}
-
-          <div class="bg-[#090d16] border border-slate-800/80 rounded-xl p-3">
-            ${buildLineChartSVG(bwPoints, 'lbs', '#38bdf8')}
-          </div>
+          ${selectedDetailsHtml}
         </div>`;
     }
-
-    function renderHistoryView() {
-      const filters = [{ id: 'all', name: 'All' }, ...state.groups];
-      const filtered = state.historyFilter === 'all' ? state.history : state.history.filter(h => h.groupId === state.historyFilter);
-      const filterChips = filters.map(f => `<button onclick="setHistoryFilter('${f.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${state.historyFilter === f.id ? 'bg-emerald-500 text-slate-950' : 'bg-[#111827] text-slate-300 border border-slate-800'}">${escapeHtml(f.name)}</button>`).join('');
-
-      const listHtml = filtered.map(item => {
-        const isExpanded = !!expandedHistoryIds[item.id];
-        const bwBadge = item.bodyWeight ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700/70">⚖️ ${escapeHtml(item.bodyWeight)} lbs</span>` : '';
-        const summary = (item.exercises || []).map(ex => ex.type === 'strength'
-          ? `${ex.name}${ex.sets.reduce((b, c) => (parseFloat(c.weight) || 0) > (parseFloat(b.weight) || 0) ? c : b, ex.sets[0]).weight ? ` (${ex.sets.reduce((b, c) => (parseFloat(c.weight) || 0) > (parseFloat(b.weight) || 0) ? c : b, ex.sets[0]).weight} lbs)` : ''}`
-          : (ex.type === 'hold' ? `${ex.name} (${ex.sets[0]?.seconds || 60}s)` : `${ex.name} (${ex.sets[0]?.duration || 10}m)`)).join(' · ') || 'Body weight check-in';
-
-        const detailsHtml = isExpanded ? `
-          <div class="mt-3 pt-3 border-t border-slate-800 space-y-2.5">
-            ${item.bodyWeight ? `<div class="text-xs text-slate-300">Logged Body Weight: <strong class="text-emerald-400">${escapeHtml(item.bodyWeight)} lbs</strong></div>` : ''}
-            ${(item.exercises || []).map(ex => `
-              <div>
-                <div class="text-xs font-bold text-emerald-400 mb-1">${escapeHtml(ex.name)}</div>
-                <div class="grid grid-cols-2 gap-1.5">
-                  ${ex.sets.map((s, idx) => `<div class="text-xs text-slate-300 bg-[#090d16] rounded-lg px-2.5 py-1.5 border border-slate-800/80">${escapeHtml(ex.type === 'strength' ? `Set ${idx + 1}: ${s.weight || '—'} lbs × ${s.reps || 12}` : (ex.type === 'hold' ? `Set ${idx + 1}: ${s.seconds || 60} sec` : `${s.duration || 0} min${s.distance ? ` · ${s.distance} mi` : ''}`))}</div>`).join('')}
-                </div>
-              </div>`).join('')}
-            <div class="pt-1 flex justify-end"><button onclick="deleteHistoryItem('${item.id}')" class="text-xs text-rose-400 hover:underline">Delete Log</button></div>
-          </div>` : '';
-
-        return `
-          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 mb-3">
-            <div onclick="toggleHistoryExpand('${item.id}')" class="cursor-pointer flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400">${escapeHtml(item.groupName)}</span>
-                  <span class="text-xs text-slate-400">${escapeHtml(item.date)}</span>
-                  ${bwBadge}
-                </div>
-                <p class="text-xs text-slate-300 mt-1.5 line-clamp-2">${escapeHtml(summary)}</p>
-              </div>
-              <span class="text-slate-400 text-xs mt-1">${isExpanded ? '▲' : '▼'}</span>
-            </div>
-            ${detailsHtml}
-          </div>`;
-      }).join('');
-
-      return `
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-bold text-white">Workout History (${filtered.length})</h2>
-          <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-semibold border border-slate-700">⬇ Export CSV</button>
-        </div>
-        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2">${filterChips}</div>
-        ${listHtml || `<div class="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center"><p class="text-sm text-slate-300 font-semibold mb-1">No completed workouts yet</p><p class="text-xs text-slate-500">Finish a workout on the tracker tab to record your body weight, lifts, and history.</p></div>`}`;
-    }
-
-    function render() {
-      const activeGroup = state.groups.find(g => g.id === state.activeTab) || state.groups[0];
-      const subtitleMap = {
-        workout: activeGroup.subtitle,
-        calendar: 'Workout Streak & Days',
-        charts: 'Body Weight & Lift Graphs',
-        history: 'Past Sessions'
-      };
-
-      const navViews = [
-        { id: 'workout', label: '🏋️ Workout' },
-        { id: 'calendar', label: '📅 Calendar' },
-        { id: 'charts', label: '📈 Graphs' },
-        { id: 'history', label: '🕒 History' }
-      ];
-
-      const topNavHtml = navViews.map(nv => `
-        <button onclick="setView('${nv.id}')" class="flex-1 py-2 px-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${state.view === nv.id ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : 'text-slate-300 hover:text-white'}">
-          ${nv.label}
-        </button>`).join('');
-
-      const groupTabsHtml = state.groups.map(g =>
-        `<button onclick="setTab('${g.id}')" class="px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${state.view === 'workout' && state.activeTab === g.id ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : 'bg-[#111827] text-slate-300 border border-slate-800'}">${escapeHtml(g.name)}</button>`
-      ).join('');
-
-      let mainContent = '';
-      if (state.view === 'calendar') mainContent = renderCalendarView();
-      else if (state.view === 'charts') mainContent = renderChartsView();
-      else if (state.view === 'history') mainContent = renderHistoryView();
-      else mainContent = renderWorkoutView();
-
-      document.getElementById('app').innerHTML = `
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-lime-500 flex items-center justify-center text-slate-950 font-black text-base shadow-md">🏋️</div>
-            <div>
-              <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">IronPulse</h1>
-              <p class="text-xs text-slate-400">${escapeHtml(subtitleMap[state.view] || activeGroup.subtitle)}</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 bg-[#111827] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
-            <span>📅</span><span>${formatToday()}</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-4 gap-1 bg-[#111827] border border-slate-800 rounded-2xl p-1 mb-4">
-          ${topNavHtml}
-        </div>
-
-        ${state.view === 'workout' ? `
-          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4">
-            ${groupTabsHtml}
-            <button onclick="toggleAddGroupModal(true)" class="px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-[#111827] text-emerald-400 border border-slate-800 hover:border-emerald-500/40">+ New Group</button>
-          </div>` : ''}
-
-        ${mainContent}
-
-        ${showAddGroup ? `
-          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
-            <div class="bg-[#111827] border border-slate-700 rounded-2xl w-full max-w-md p-5">
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-white">New Workout Group</h3>
-                <button onclick="toggleAddGroupModal(false)" class="text-slate-400 hover:text-white text-xl leading-none">×</button>
-              </div>
-              <form onsubmit="createGroup(event)">
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1.5">Group Name</label>
-                <input id="new-group-name" type="text" required placeholder="e.g., Shoulders & Core, Full Body" class="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-3 text-white text-sm mb-4 focus:outline-none focus:border-emerald-400" />
-                <div class="flex gap-2">
-                  <button type="button" onclick="toggleAddGroupModal(false)" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-semibold text-sm">Cancel</button>
-                  <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">Create Group</button>
-                </div>
-              </form>
-            </div>
-          </div>` : ''}
-
-        ${toastMessage ? `<div class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 border border-emerald-500/40 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl z-50">${escapeHtml(toastMessage)}</div>` : ''}`;
-    }
-
-    render();
-  </script>
-</body>
-</html>
-    
